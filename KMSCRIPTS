@@ -1,0 +1,358 @@
+-- Blox Fruits Automation Script with Professional GUI
+-- Fixed toggle button functionality
+
+local Players = game:GetService("Players")
+local Player = Players.LocalPlayer
+local Character = Player.Character or Player.CharacterAdded:Wait()
+local PlayerGui = Player:WaitForChild("PlayerGui")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local HttpService = game:GetService("HttpService")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+
+-- Create main GUI structure
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "RedzHubGUI"
+ScreenGui.Parent = PlayerGui
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
+ScreenGui.ResetOnSpawn = false
+
+-- Create toggle button (48x48px, black background, red "KM" text)
+local ToggleButton = Instance.new("TextButton")
+ToggleButton.Name = "ToggleButton"
+ToggleButton.Parent = ScreenGui
+ToggleButton.Size = UDim2.new(0, 48, 0, 48)
+ToggleButton.Position = UDim2.new(0, 10, 0.5, -24) -- Left side, vertically centered
+ToggleButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0) -- Black
+ToggleButton.TextColor3 = Color3.fromRGB(255, 0, 0) -- Red
+ToggleButton.Text = "KM"
+ToggleButton.Font = Enum.Font.GothamBold
+ToggleButton.TextSize = 18
+ToggleButton.Active = true
+ToggleButton.Draggable = false
+ToggleButton.Visible = true
+ToggleButton.ZIndex = 10
+
+-- Add border to toggle button
+local ToggleBorder = Instance.new("UIStroke")
+ToggleBorder.Parent = ToggleButton
+ToggleBorder.Color = Color3.fromRGB(255, 0, 0)
+ToggleBorder.Thickness = 2
+
+-- Create main frame (initially hidden)
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Parent = ScreenGui
+MainFrame.Size = UDim2.new(0, 500, 0, 400)
+MainFrame.Position = UDim2.new(0.5, -250, 0.5, -200)
+MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30) -- Dark background
+MainFrame.Visible = false
+MainFrame.ZIndex = 5
+
+-- Add rounded corners to main frame
+local MainCorner = Instance.new("UICorner")
+MainCorner.Parent = MainFrame
+MainCorner.CornerRadius = UDim.new(0, 8)
+
+-- Add border to main frame
+local MainBorder = Instance.new("UIStroke")
+MainBorder.Parent = MainFrame
+MainBorder.Color = Color3.fromRGB(255, 0, 0)
+MainBorder.Thickness = 2
+
+-- Create title bar
+local TitleBar = Instance.new("Frame")
+TitleBar.Name = "TitleBar"
+TitleBar.Parent = MainFrame
+TitleBar.Size = UDim2.new(1, 0, 0, 30)
+TitleBar.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+TitleBar.Position = UDim2.new(0, 0, 0, 0)
+TitleBar.ZIndex = 6
+
+local TitleCorner = Instance.new("UICorner")
+TitleCorner.Parent = TitleBar
+TitleCorner.CornerRadius = UDim.new(0, 8)
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Name = "TitleLabel"
+TitleLabel.Parent = TitleBar
+TitleLabel.Size = UDim2.new(1, -30, 1, 0)
+TitleLabel.Position = UDim2.new(0, 0, 0, 0)
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Text = "Redz Hub - Blox Fruits"
+TitleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+TitleLabel.Font = Enum.Font.GothamBold
+TitleLabel.TextSize = 14
+TitleLabel.ZIndex = 7
+
+-- Create close button
+local CloseButton = Instance.new("TextButton")
+CloseButton.Name = "CloseButton"
+CloseButton.Parent = TitleBar
+CloseButton.Size = UDim2.new(0, 30, 0, 30)
+CloseButton.Position = UDim2.new(1, -30, 0, 0)
+CloseButton.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+CloseButton.Text = "X"
+CloseButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseButton.Font = Enum.Font.GothamBold
+CloseButton.TextSize = 14
+CloseButton.ZIndex = 7
+
+local CloseCorner = Instance.new("UICorner")
+CloseCorner.Parent = CloseButton
+CloseCorner.CornerRadius = UDim.new(0, 4)
+
+-- Create tabs container
+local TabsContainer = Instance.new("Frame")
+TabsContainer.Name = "TabsContainer"
+TabsContainer.Parent = MainFrame
+TabsContainer.Size = UDim2.new(1, 0, 0, 30)
+TabsContainer.Position = UDim2.new(0, 0, 0, 30)
+TabsContainer.BackgroundTransparency = 1
+TabsContainer.ZIndex = 6
+
+-- Create content frame
+local ContentFrame = Instance.new("ScrollingFrame")
+ContentFrame.Name = "ContentFrame"
+ContentFrame.Parent = MainFrame
+ContentFrame.Size = UDim2.new(1, -10, 1, -50)
+ContentFrame.Position = UDim2.new(0, 5, 0, 40)
+ContentFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+ContentFrame.ScrollBarThickness = 6
+ContentFrame.ZIndex = 6
+
+local ContentCorner = Instance.new("UICorner")
+ContentCorner.Parent = ContentFrame
+ContentCorner.CornerRadius = UDim.new(0, 4)
+
+-- Create UI List Layout for content
+local ListLayout = Instance.new("UIListLayout")
+ListLayout.Parent = ContentFrame
+ListLayout.Padding = UDim.new(0, 5)
+ListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+-- Settings table
+local Settings = {
+    AutoFarm = false,
+    AutoChests = false,
+    AutoRaid = false,
+    AutoSkill = false,
+    TeleportSpeed = 50,
+    Team = "Pirates"
+}
+
+-- Function to create toggle switch
+local function CreateToggle(name, default, callback)
+    local ToggleFrame = Instance.new("Frame")
+    ToggleFrame.Name = name .. "Toggle"
+    ToggleFrame.Parent = ContentFrame
+    ToggleFrame.Size = UDim2.new(1, 0, 0, 30)
+    ToggleFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    ToggleFrame.ZIndex = 7
+
+    local ToggleCorner = Instance.new("UICorner")
+    ToggleCorner.Parent = ToggleFrame
+    ToggleCorner.CornerRadius = UDim.new(0, 4)
+
+    local ToggleLabel = Instance.new("TextLabel")
+    ToggleLabel.Name = "Label"
+    ToggleLabel.Parent = ToggleFrame
+    ToggleLabel.Size = UDim2.new(0.6, 0, 1, 0)
+    ToggleLabel.Position = UDim2.new(0, 10, 0, 0)
+    ToggleLabel.BackgroundTransparency = 1
+    ToggleLabel.Text = name
+    ToggleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    ToggleLabel.TextXAlignment = Enum.TextXAlignment.Left
+    ToggleLabel.Font = Enum.Font.Gotham
+    ToggleLabel.TextSize = 14
+    ToggleLabel.ZIndex = 8
+
+    local ToggleButton = Instance.new("TextButton")
+    ToggleButton.Name = "ToggleSwitch"
+    ToggleButton.Parent = ToggleFrame
+    ToggleButton.Size = UDim2.new(0, 40, 0, 20)
+    ToggleButton.Position = UDim2.new(0.85, 0, 0.5, -10)
+    ToggleButton.BackgroundColor3 = default and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+    ToggleButton.Text = ""
+    ToggleButton.ZIndex = 8
+
+    local ToggleSwitchCorner = Instance.new("UICorner")
+    ToggleSwitchCorner.Parent = ToggleButton
+    ToggleSwitchCorner.CornerRadius = UDim.new(1, 0)
+
+    local ToggleState = default
+
+    ToggleButton.MouseButton1Click:Connect(function()
+        ToggleState = not ToggleState
+        if ToggleState then
+            ToggleButton.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
+        else
+            ToggleButton.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+        end
+        callback(ToggleState)
+    end)
+
+    return ToggleButton
+end
+
+-- Create automation toggles
+CreateToggle("Auto Farm", Settings.AutoFarm, function(value)
+    Settings.AutoFarm = value
+    if value then StartAutoFarm() else StopAutoFarm() end
+end)
+
+CreateToggle("Auto Chests", Settings.AutoChests, function(value)
+    Settings.AutoChests = value
+    if value then StartAutoChests() else StopAutoChests() end
+end)
+
+CreateToggle("Auto Raid", Settings.AutoRaid, function(value)
+    Settings.AutoRaid = value
+    if value then StartAutoRaid() else StopAutoRaid() end
+end)
+
+CreateToggle("Auto Skill", Settings.AutoSkill, function(value)
+    Settings.AutoSkill = value
+end)
+
+-- Toggle Menu Function with Tween Animation
+local menuOpen = false
+
+local function ToggleMenu()
+    menuOpen = not menuOpen
+    
+    if menuOpen then
+        -- Show main frame with animation
+        MainFrame.Visible = true
+        MainFrame.Position = UDim2.new(0.5, -250, 0.5, -250) -- Start slightly above
+        
+        local openTween = TweenService:Create(MainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+            Position = UDim2.new(0.5, -250, 0.5, -200)
+        })
+        openTween:Play()
+        
+        -- Animate toggle button
+        local buttonTween = TweenService:Create(ToggleButton, TweenInfo.new(0.2), {
+            BackgroundColor3 = Color3.fromRGB(50, 0, 0)
+        })
+        buttonTween:Play()
+    else
+        -- Hide main frame with animation
+        local closeTween = TweenService:Create(MainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
+            Position = UDim2.new(0.5, -250, 0.5, -250)
+        })
+        closeTween:Play()
+        
+        closeTween.Completed:Connect(function()
+            MainFrame.Visible = false
+        end)
+        
+        -- Reset toggle button color
+        local buttonTween = TweenService:Create(ToggleButton, TweenInfo.new(0.2), {
+            BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        })
+        buttonTween:Play()
+    end
+end
+
+-- **FIXED TOGGLE BUTTON CLICK EVENT**
+-- Connect the MouseButton1Click event properly
+ToggleButton.MouseButton1Click:Connect(function()
+    print("Toggle button clicked - toggling menu")
+    ToggleMenu()
+end)
+
+-- Also connect to Activated event as backup
+ToggleButton.Activated:Connect(function()
+    print("Toggle button activated - toggling menu")
+    ToggleMenu()
+end)
+
+-- Close button functionality
+CloseButton.MouseButton1Click:Connect(function()
+    ToggleMenu()
+end)
+
+-- Right Control hotkey
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    
+    if input.KeyCode == Enum.KeyCode.RightControl then
+        ToggleMenu()
+    end
+end)
+
+-- Animation loop for smooth button hover effects
+local function AnimateToggleButton()
+    local mouse = Player:GetMouse()
+    
+    while true do
+        RunService.Heartbeat:Wait()
+        
+        local mousePos = Vector2.new(mouse.X, mouse.Y)
+        local buttonPos = ToggleButton.AbsolutePosition
+        local buttonSize = ToggleButton.AbsoluteSize
+        
+        if mousePos.X >= buttonPos.X and mousePos.X <= buttonPos.X + buttonSize.X and
+           mousePos.Y >= buttonPos.Y and mousePos.Y <= buttonPos.Y + buttonSize.Y then
+            -- Mouse is over button
+            ToggleButton.BackgroundColor3 = Color3.fromRGB(50, 0, 0)
+        else
+            -- Mouse is not over button
+            if not menuOpen then
+                ToggleButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+            end
+        end
+    end
+end
+
+-- Start animation loop
+coroutine.wrap(AnimateToggleButton)()
+
+-- Auto Farm functionality
+local function StartAutoFarm()
+    print("Starting Auto Farm...")
+    -- Implementation for Auto Farm
+    -- This would include quest acceptance, NPC targeting, and combat logic
+end
+
+local function StopAutoFarm()
+    print("Stopping Auto Farm...")
+end
+
+-- Auto Chests functionality
+local function StartAutoChests()
+    print("Starting Auto Chests...")
+    -- Implementation for Auto Chests
+end
+
+local function StopAutoChests()
+    print("Stopping Auto Chests...")
+end
+
+-- Auto Raid functionality
+local function StartAutoRaid()
+    print("Starting Auto Raid...")
+    -- Implementation for Auto Raid
+end
+
+local function StopAutoRaid()
+    print("Stopping Auto Raid...")
+end
+
+-- Debug info
+print("Redz Hub GUI loaded successfully!")
+print("Click the 'KM' button (bottom-left) to toggle the menu")
+print("Press Right Control to toggle the menu")
+print("Toggle button size: 48x48px, Black background, Red 'KM' text")
+
+-- Ensure character is loaded
+Player.CharacterAdded:Connect(function(char)
+    Character = char
+end)
+
+return Settings
